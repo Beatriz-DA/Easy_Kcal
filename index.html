@@ -13,7 +13,7 @@
       --wine-hover: #7A231C;
       --accent: #FF6B6B;
       --text: #FFFFFF;
-      --muted: #B0B5C0;
+      --muted: #AAAAAA;
     }
 
     * {
@@ -47,8 +47,76 @@
     .header-banner h1 {
       margin: 0;
       font-size: 26px;
+      font-weight: 700;
       letter-spacing: 0.5px;
       color: var(--text);
+    }
+
+    .auth-title {
+      text-align: center;
+      color: var(--wine);
+      filter: brightness(2.2);
+      font-size: 26px;
+      font-weight: 700;
+      margin: 8px 0 14px 0;
+    }
+
+    .auth-mode-toggle {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 8px;
+      margin-bottom: 14px;
+    }
+
+    .auth-mode-btn {
+      height: 38px;
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      background: var(--card);
+      color: var(--muted);
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+    }
+
+    .auth-mode-btn.active {
+      background: var(--wine);
+      border-color: var(--wine-hover);
+      color: var(--text);
+    }
+
+    .auth-subtitle {
+      text-align: center;
+      color: #777A85;
+      font-size: 13px;
+      margin: 0 0 14px 0;
+    }
+
+    .auth-card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 16px;
+    }
+
+    .auth-msg-error {
+      background: rgba(255, 75, 75, 0.14);
+      border: 1px solid rgba(255, 75, 75, 0.45);
+      color: #FF8A8A;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-top: 10px;
+    }
+
+    .auth-msg-success {
+      background: rgba(46, 204, 113, 0.14);
+      border: 1px solid rgba(46, 204, 113, 0.45);
+      color: #7CE8A8;
+      border-radius: 10px;
+      padding: 10px 12px;
+      font-size: 13px;
+      margin-top: 10px;
     }
 
     .metrics-grid {
@@ -125,6 +193,7 @@
     input[type="date"],
     input[type="number"],
     input[type="text"],
+    input[type="password"],
     textarea {
       width: 100%;
       background: var(--card);
@@ -313,14 +382,6 @@
       background: var(--wine);
     }
 
-    .panel-box {
-      background: var(--card);
-      border: 1px solid var(--border);
-      border-radius: 16px;
-      padding: 14px;
-      margin-bottom: 14px;
-    }
-
     .history-item {
       border-bottom: 1px solid #262932;
       padding: 10px 0;
@@ -330,6 +391,7 @@
       border-bottom: none;
     }
 
+    /* Barra flutuante inferior estilo iPhone */
     .float-nav-wrap {
       position: fixed;
       left: 50%;
@@ -389,13 +451,10 @@
 </head>
 <body>
   <div class="app-shell">
-    <div class="header-banner">
-      <h1>Easy Kcal</h1>
-    </div>
     <div id="app-content"></div>
   </div>
 
-  <div class="float-nav-wrap">
+  <div class="float-nav-wrap" id="float-nav-wrap" style="display: none;">
     <nav class="float-nav" aria-label="Primary Navigation">
       <button class="nav-btn active" data-tab="Diary" onclick="switchTab('Diary')">
         <span class="nav-icon">✨</span>
@@ -417,44 +476,123 @@
   </div>
 
   <script>
-    const STORAGE_KEY = "easy_kcal_v3";
+    const ACCOUNTS_KEY = "easy_kcal_accounts_v1";
+    const SESSION_KEY = "easy_kcal_logged_user_v1";
     const WORKOUTS = ["Abs", "Shoulders + Back", "Cardio", "Quad + Pantu", "Butt", "Arms"];
 
-    const defaultData = {
-      activeTab: "Diary",
-      viewMode: "Day View",
-      selectedDate: new Date().toISOString().slice(0, 10),
-      targetKcal: 2000,
-      targetProtein: 130,
-      meals: [
-        { id: 1, name: "Breakfast", calories: 400, protein: 25, mandatory: true },
-        { id: 2, name: "Lunch", calories: 700, protein: 45, mandatory: true },
-        { id: 3, name: "Dinner", calories: 600, protein: 40, mandatory: true },
-        { id: 4, name: "Whey", calories: 150, protein: 25, mandatory: false }
-      ],
-      logs: {}
-    };
+    function createDefaultUserState() {
+      return {
+        activeTab: "Diary",
+        viewMode: "Day View",
+        selectedDate: new Date().toISOString().slice(0, 10),
+        targetKcal: 2000,
+        targetProtein: 130,
+        meals: [
+          { id: 1, name: "Breakfast", calories: 400, protein: 25, mandatory: true },
+          { id: 2, name: "Lunch", calories: 700, protein: 45, mandatory: true },
+          { id: 3, name: "Dinner", calories: 600, protein: 40, mandatory: true },
+          { id: 4, name: "Whey", calories: 150, protein: 25, mandatory: false }
+        ],
+        logs: {}
+      };
+    }
 
-    let workoutMenuOpen = false;
-    let editingMealId = null;
-
-    function loadState() {
+    function loadAccounts() {
       try {
-        const raw = localStorage.getItem(STORAGE_KEY);
-        if (!raw) return structuredClone(defaultData);
-        return { ...structuredClone(defaultData), ...JSON.parse(raw) };
+        const raw = localStorage.getItem(ACCOUNTS_KEY);
+        return raw ? JSON.parse(raw) : {};
       } catch {
-        return structuredClone(defaultData);
+        return {};
       }
     }
 
-    let state = loadState();
+    function saveAccounts(accountsObj) {
+      localStorage.setItem(ACCOUNTS_KEY, JSON.stringify(accountsObj));
+    }
+
+    let accounts = loadAccounts();
+    let currentUsername = localStorage.getItem(SESSION_KEY) || null;
+    if (currentUsername && !accounts[currentUsername]) {
+      currentUsername = null;
+      localStorage.removeItem(SESSION_KEY);
+    }
+
+    let authMode = "Sign In";
+    let authFeedback = null;
+    let workoutMenuOpen = false;
+    let editingMealId = null;
+
+    function getUserState() {
+      if (!currentUsername || !accounts[currentUsername]) return null;
+      if (!accounts[currentUsername].data) {
+        accounts[currentUsername].data = createDefaultUserState();
+        saveAccounts(accounts);
+      }
+      return accounts[currentUsername].data;
+    }
 
     function saveState() {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+      if (!currentUsername || !accounts[currentUsername]) return;
+      saveAccounts(accounts);
+    }
+
+    function setAuthMode(mode) {
+      authMode = mode;
+      authFeedback = null;
+      render();
+    }
+
+    function handleSignIn(e) {
+      e.preventDefault();
+      const username = (document.getElementById("login-username").value || "").trim();
+      const password = document.getElementById("login-password").value || "";
+      const acc = accounts[username];
+      if (acc && acc.password === password) {
+        currentUsername = username;
+        localStorage.setItem(SESSION_KEY, username);
+        authFeedback = null;
+        workoutMenuOpen = false;
+        editingMealId = null;
+        render();
+      } else {
+        authFeedback = { type: "error", text: "Incorrect username or password." };
+        render();
+      }
+    }
+
+    function handleRegister(e) {
+      e.preventDefault();
+      const username = (document.getElementById("signup-username").value || "").trim();
+      const password = document.getElementById("signup-password").value || "";
+      if (!username || !password) {
+        authFeedback = { type: "error", text: "Please fill in all fields." };
+        render();
+        return;
+      }
+      if (accounts[username]) {
+        authFeedback = { type: "error", text: "Username already exists. Please choose another one." };
+        render();
+        return;
+      }
+      accounts[username] = {
+        password,
+        data: createDefaultUserState()
+      };
+      saveAccounts(accounts);
+      authFeedback = { type: "success", text: "Account created successfully! Switch to 'Sign In' above to enter." };
+      render();
+    }
+
+    function signOut() {
+      currentUsername = null;
+      localStorage.removeItem(SESSION_KEY);
+      authMode = "Sign In";
+      authFeedback = null;
+      render();
     }
 
     function getDayLog(dateStr) {
+      const state = getUserState();
       if (!state.logs[dateStr]) {
         state.logs[dateStr] = { eatenMealIds: [], otherCalories: 0, workouts: [], notes: "" };
       }
@@ -462,12 +600,15 @@
     }
 
     function switchTab(tab) {
+      const state = getUserState();
+      if (!state) return;
       state.activeTab = tab;
       saveState();
       render();
     }
 
     function toggleMeal(mealId) {
+      const state = getUserState();
       const log = getDayLog(state.selectedDate);
       const idx = log.eatenMealIds.indexOf(mealId);
       if (idx >= 0) log.eatenMealIds.splice(idx, 1);
@@ -477,6 +618,7 @@
     }
 
     function toggleMarkAll() {
+      const state = getUserState();
       const log = getDayLog(state.selectedDate);
       const allIds = state.meals.map((m) => m.id);
       const allMarked = allIds.length > 0 && allIds.every((id) => log.eatenMealIds.includes(id));
@@ -486,6 +628,7 @@
     }
 
     function toggleWorkout(w) {
+      const state = getUserState();
       const log = getDayLog(state.selectedDate);
       const idx = log.workouts.indexOf(w);
       if (idx >= 0) log.workouts.splice(idx, 1);
@@ -495,6 +638,7 @@
     }
 
     function computeDayTotals(dateStr) {
+      const state = getUserState();
       const log = getDayLog(dateStr);
       let kcal = Number(log.otherCalories || 0);
       let protein = 0;
@@ -523,6 +667,7 @@
     }
 
     function saveEditedMeal(mealId) {
+      const state = getUserState();
       const nameEl = document.getElementById(`edit-name-${mealId}`);
       const calEl = document.getElementById(`edit-cal-${mealId}`);
       const protEl = document.getElementById(`edit-prot-${mealId}`);
@@ -546,6 +691,7 @@
 
     function addMealFromForm(e) {
       e.preventDefault();
+      const state = getUserState();
       const nameInput = document.getElementById("new-meal-name");
       const calInput = document.getElementById("new-meal-cal");
       const protInput = document.getElementById("new-meal-prot");
@@ -566,13 +712,63 @@
     }
 
     function deleteMeal(mealId) {
+      const state = getUserState();
       state.meals = state.meals.filter((m) => m.id !== mealId);
       if (editingMealId === mealId) editingMealId = null;
       saveState();
       render();
     }
 
+    function renderAuthScreen() {
+      const feedbackHtml = authFeedback
+        ? `<div class="${authFeedback.type === "error" ? "auth-msg-error" : "auth-msg-success"}">${authFeedback.text}</div>`
+        : "";
+
+      const formHtml = authMode === "Sign In"
+        ? `
+          <p class="auth-subtitle">Please log in to your account</p>
+          <form onsubmit="handleSignIn(event)">
+            <div style="margin-bottom:12px;">
+              <label class="field-label" for="login-username">Username</label>
+              <input id="login-username" type="text" autocomplete="username" required />
+            </div>
+            <div style="margin-bottom:14px;">
+              <label class="field-label" for="login-password">Password</label>
+              <input id="login-password" type="password" autocomplete="current-password" required />
+            </div>
+            <button type="submit" class="meal-btn" style="margin-bottom:0;">Sign In</button>
+          </form>
+        `
+        : `
+          <p class="auth-subtitle">Create your new account</p>
+          <form onsubmit="handleRegister(event)">
+            <div style="margin-bottom:12px;">
+              <label class="field-label" for="signup-username">Choose a Username</label>
+              <input id="signup-username" type="text" autocomplete="username" required />
+            </div>
+            <div style="margin-bottom:14px;">
+              <label class="field-label" for="signup-password">Choose a Password</label>
+              <input id="signup-password" type="password" autocomplete="new-password" required />
+            </div>
+            <button type="submit" class="meal-btn" style="margin-bottom:0;">Register</button>
+          </form>
+        `;
+
+      return `
+        <h2 class="auth-title">Easy Kcal</h2>
+        <div class="auth-mode-toggle">
+          <button type="button" class="auth-mode-btn ${authMode === "Sign In" ? "active" : ""}" onclick="setAuthMode('Sign In')">Sign In</button>
+          <button type="button" class="auth-mode-btn ${authMode === "Create Account" ? "active" : ""}" onclick="setAuthMode('Create Account')">Create Account</button>
+        </div>
+        <div class="auth-card">
+          ${formHtml}
+          ${feedbackHtml}
+        </div>
+      `;
+    }
+
     function renderDiary() {
+      const state = getUserState();
       const log = getDayLog(state.selectedDate);
       const totals = computeDayTotals(state.selectedDate);
       const mandatory = state.meals.filter((m) => m.mandatory);
@@ -581,24 +777,22 @@
       const allMarked = allIds.length > 0 && allIds.every((id) => log.eatenMealIds.includes(id));
 
       const weekBlock = state.viewMode === "Week View" ? `
-        <div class="panel-box">
-          <h3 class="section-title">Weekly Overview (Last 7 Days)</h3>
-          ${Array.from({ length: 7 }, (_, i) => {
-            const base = new Date(state.selectedDate + "T12:00:00");
-            base.setDate(base.getDate() - i);
-            const iso = base.toISOString().slice(0, 10);
-            const t = computeDayTotals(iso);
-            const l = getDayLog(iso);
-            const wText = (l.workouts && l.workouts.length) ? l.workouts.join(", ") : "Rest / None";
-            return `
-              <div class="history-item" style="display:flex; justify-content:space-between; gap:8px; font-size:13px;">
-                <strong>${iso}</strong>
-                <span><strong>${t.intakeCal}</strong> / ${state.targetKcal} kcal</span>
-                <span style="color:var(--muted); font-style:italic;">${wText}</span>
-              </div>
-            `;
-          }).join("")}
-        </div>
+        <h3 class="section-title">Weekly Overview (Last 7 Days)</h3>
+        ${Array.from({ length: 7 }, (_, i) => {
+          const base = new Date(state.selectedDate + "T12:00:00");
+          base.setDate(base.getDate() - i);
+          const iso = base.toISOString().slice(0, 10);
+          const t = computeDayTotals(iso);
+          const l = getDayLog(iso);
+          const wText = (l.workouts && l.workouts.length) ? l.workouts.join(", ") : "Rest / None";
+          return `
+            <div class="history-item" style="display:flex; justify-content:space-between; gap:8px; font-size:13px;">
+              <strong>${iso}</strong>
+              <span><strong>${t.intakeCal}</strong> / ${state.targetKcal} kcal</span>
+              <span style="color:var(--muted); font-style:italic;">${wText}</span>
+            </div>
+          `;
+        }).join("")}
       ` : `
         <h2 class="section-title">Meals</h2>
         <div class="meals-grid">
@@ -621,7 +815,7 @@
         <div class="other-row">
           <div>
             <label class="field-label" for="other-kcal">Other Calories (extra outside plan):</label>
-            <input id="other-kcal" type="number" min="0" step="10" value="${log.otherCalories || 0}" onchange="getDayLog(state.selectedDate).otherCalories = Number(this.value || 0); saveState(); render();" />
+            <input id="other-kcal" type="number" min="0" step="10" value="${log.otherCalories || 0}" onchange="getDayLog(getUserState().selectedDate).otherCalories = Number(this.value || 0); saveState(); render();" />
           </div>
           <button class="mark-all-btn" onclick="toggleMarkAll()">${allMarked ? "Unmark All" : "Mark All"}</button>
         </div>
@@ -645,7 +839,7 @@
 
         <h2 class="section-title">Notes</h2>
         <label class="field-label" for="daily-notes">Daily Notes:</label>
-        <textarea id="daily-notes" onchange="getDayLog(state.selectedDate).notes = this.value; saveState();">${log.notes || ""}</textarea>
+        <textarea id="daily-notes" onchange="getDayLog(getUserState().selectedDate).notes = this.value; saveState();">${log.notes || ""}</textarea>
       `;
 
       const mealsEditorList = state.meals.map((m) => {
@@ -695,6 +889,10 @@
       }).join("");
 
       return `
+        <div class="header-banner">
+          <h1>Easy Kcal</h1>
+        </div>
+
         <div class="metrics-grid">
           <div class="metric-card">
             <div class="metric-label">Intake (Cal)</div>
@@ -715,18 +913,18 @@
             <span class="field-label">View Mode</span>
             <div class="radio-row">
               <label class="radio-opt">
-                <input type="radio" name="viewMode" value="Day View" ${state.viewMode === "Day View" ? "checked" : ""} onchange="state.viewMode = this.value; saveState(); render();" />
+                <input type="radio" name="viewMode" value="Day View" ${state.viewMode === "Day View" ? "checked" : ""} onchange="getUserState().viewMode = this.value; saveState(); render();" />
                 <span>Day View</span>
               </label>
               <label class="radio-opt">
-                <input type="radio" name="viewMode" value="Week View" ${state.viewMode === "Week View" ? "checked" : ""} onchange="state.viewMode = this.value; saveState(); render();" />
+                <input type="radio" name="viewMode" value="Week View" ${state.viewMode === "Week View" ? "checked" : ""} onchange="getUserState().viewMode = this.value; saveState(); render();" />
                 <span>Week View</span>
               </label>
             </div>
           </div>
           <div>
             <label class="field-label" for="entry-date">Entry Date</label>
-            <input id="entry-date" type="date" value="${state.selectedDate}" onchange="state.selectedDate = this.value; saveState(); render();" />
+            <input id="entry-date" type="date" value="${state.selectedDate}" onchange="getUserState().selectedDate = this.value; saveState(); render();" />
           </div>
         </div>
 
@@ -741,11 +939,11 @@
             <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
               <div>
                 <label class="field-label" for="goal-kcal">Daily Calorie Goal (kcal)</label>
-                <input id="goal-kcal" type="number" min="500" max="6000" step="50" value="${state.targetKcal}" onchange="state.targetKcal = Number(this.value || 2000); saveState(); render();" />
+                <input id="goal-kcal" type="number" min="500" max="6000" step="50" value="${state.targetKcal}" onchange="getUserState().targetKcal = Number(this.value || 2000); saveState(); render();" />
               </div>
               <div>
                 <label class="field-label" for="goal-protein">Daily Protein Goal (g)</label>
-                <input id="goal-protein" type="number" min="0" max="400" step="5" value="${state.targetProtein}" onchange="state.targetProtein = Number(this.value || 130); saveState(); render();" />
+                <input id="goal-protein" type="number" min="0" max="400" step="5" value="${state.targetProtein}" onchange="getUserState().targetProtein = Number(this.value || 130); saveState(); render();" />
               </div>
             </div>
 
@@ -767,22 +965,31 @@
               </label>
               <button type="submit" class="meal-btn">Add Meal</button>
             </form>
+
+            <hr class="divider" />
+            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
+              <span style="font-size:12px; color:var(--muted);">Account: <strong style="color:var(--text);">${currentUsername}</strong></span>
+              <button type="button" class="small-btn" onclick="signOut()">Sign Out</button>
+            </div>
           </div>
         </details>
       `;
     }
 
     function renderResults() {
+      const state = getUserState();
       const totals = computeDayTotals(state.selectedDate);
       return `
-        <div class="panel-box">
-          <h2 class="section-title">Results &amp; Goals</h2>
-          <p style="color:var(--muted); margin-top:0;">Selected day (${state.selectedDate}): <strong style="color:var(--text);">${totals.intakeCal}</strong> / <strong style="color:var(--text);">${state.targetKcal}</strong> kcal and <strong style="color:var(--text);">${totals.proteinDone}g</strong> / <strong style="color:var(--text);">${state.targetProtein}g</strong> protein.</p>
+        <div class="header-banner">
+          <h1>Easy Kcal</h1>
         </div>
+        <h2 class="section-title">Results &amp; Goals</h2>
+        <p style="color:var(--muted); margin-top:0;">Selected day (${state.selectedDate}): <strong style="color:var(--text);">${totals.intakeCal}</strong> / <strong style="color:var(--text);">${state.targetKcal}</strong> kcal and <strong style="color:var(--text);">${totals.proteinDone}g</strong> / <strong style="color:var(--text);">${state.targetProtein}g</strong> protein.</p>
       `;
     }
 
     function renderAI() {
+      const state = getUserState();
       const totals = computeDayTotals(state.selectedDate);
       const tip = totals.leftCal > 400
         ? `You still have ${totals.leftCal} kcal and ${totals.proteinVal}g protein left today.`
@@ -790,39 +997,52 @@
           ? `You're right on track with ${totals.leftCal} kcal remaining today.`
           : `You're ${Math.abs(totals.leftCal)} kcal above your daily target today.`;
       return `
-        <div class="panel-box">
-          <h2 class="section-title">AI Assistant</h2>
-          <p style="margin:0; line-height:1.5;">${tip}</p>
+        <div class="header-banner">
+          <h1>Easy Kcal</h1>
         </div>
+        <h2 class="section-title">AI Assistant</h2>
+        <p style="margin:0; line-height:1.5;">${tip}</p>
       `;
     }
 
     function renderHistoric() {
+      const state = getUserState();
       const dates = Object.keys(state.logs).sort().reverse();
       return `
-        <div class="panel-box">
-          <h2 class="section-title">Historic Log</h2>
-          ${dates.length === 0 ? "<p style='color:var(--muted); margin:0;'>No saved days yet.</p>" : dates.map((d) => {
-            const t = computeDayTotals(d);
-            const l = state.logs[d];
-            return `
-              <div class="history-item">
-                <div><strong>${d}</strong> — ${t.intakeCal} / ${state.targetKcal} kcal</div>
-                <div style="font-size:13px; color:var(--muted);">Workout: ${(l.workouts && l.workouts.length) ? l.workouts.join(", ") : "Rest / None"}</div>
-                ${l.notes ? `<div style="font-size:13px; margin-top:4px;">${l.notes}</div>` : ""}
-              </div>
-            `;
-          }).join("")}
+        <div class="header-banner">
+          <h1>Easy Kcal</h1>
         </div>
+        <h2 class="section-title">Historic Log</h2>
+        ${dates.length === 0 ? "<p style='color:var(--muted); margin:0;'>No saved days yet.</p>" : dates.map((d) => {
+          const t = computeDayTotals(d);
+          const l = getDayLog(d);
+          return `
+            <div class="history-item">
+              <div><strong>${d}</strong> — ${t.intakeCal} / ${state.targetKcal} kcal</div>
+              <div style="font-size:13px; color:var(--muted);">Workout: ${(l.workouts && l.workouts.length) ? l.workouts.join(", ") : "Rest / None"}</div>
+              ${l.notes ? `<div style="font-size:13px; margin-top:4px;">${l.notes}</div>` : ""}
+            </div>
+          `;
+        }).join("")}
       `;
     }
 
     function render() {
+      const container = document.getElementById("app-content");
+      const navWrap = document.getElementById("float-nav-wrap");
+
+      if (!currentUsername) {
+        navWrap.style.display = "none";
+        container.innerHTML = renderAuthScreen();
+        return;
+      }
+
+      const state = getUserState();
+      navWrap.style.display = "block";
       document.querySelectorAll(".nav-btn").forEach((btn) => {
         btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
       });
 
-      const container = document.getElementById("app-content");
       if (state.activeTab === "Diary") container.innerHTML = renderDiary();
       else if (state.activeTab === "Results") container.innerHTML = renderResults();
       else if (state.activeTab === "AI") container.innerHTML = renderAI();
