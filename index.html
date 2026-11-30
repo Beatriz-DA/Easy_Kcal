@@ -54,8 +54,7 @@
 
     .auth-title {
       text-align: center;
-      color: var(--wine);
-      filter: brightness(2.2);
+      color: #A83229;
       font-size: 26px;
       font-weight: 700;
       margin: 8px 0 14px 0;
@@ -391,7 +390,6 @@
       border-bottom: none;
     }
 
-    /* Barra flutuante inferior estilo iPhone */
     .float-nav-wrap {
       position: fixed;
       left: 50%;
@@ -476,8 +474,8 @@
   </div>
 
   <script>
-    const ACCOUNTS_KEY = "easy_kcal_accounts_v1";
-    const SESSION_KEY = "easy_kcal_logged_user_v1";
+    const ACCOUNTS_KEY = "easy_kcal_accounts_v2";
+    const SESSION_KEY = "easy_kcal_logged_user_v2";
     const WORKOUTS = ["Abs", "Shoulders + Back", "Cardio", "Quad + Pantu", "Butt", "Arms"];
 
     function createDefaultUserState() {
@@ -668,10 +666,8 @@
 
     function saveEditedMeal(mealId) {
       const state = getUserState();
-      const nameEl = document.getElementById(`edit-name-${mealId}`);
-      const calEl = document.getElementById(`edit-cal-${mealId}`);
-      const protEl = document.getElementById(`edit-prot-${mealId}`);
-      const mandEl = document.getElementById(`edit-mand-${mealId}`);
+      const nameEl = document.getElementById(`edit-name-${mealId}`); const calEl = document.getElementById(`edit-cal-${mealId}`);
+      const protEl = document.getElementById(`edit-prot-${mealId}`); const mandEl = document.getElementById(`edit-mand-${mealId}`);
 
       const meal = state.meals.find((m) => m.id === mealId);
       if (!meal || !nameEl) return;
@@ -761,8 +757,7 @@
           <button type="button" class="auth-mode-btn ${authMode === "Create Account" ? "active" : ""}" onclick="setAuthMode('Create Account')">Create Account</button>
         </div>
         <div class="auth-card">
-          ${formHtml}
-          ${feedbackHtml}
+          ${formHtml}${feedbackHtml}
         </div>
       `;
     }
@@ -924,132 +919,4 @@
           </div>
           <div>
             <label class="field-label" for="entry-date">Entry Date</label>
-            <input id="entry-date" type="date" value="${state.selectedDate}" onchange="getUserState().selectedDate = this.value; saveState(); render();" />
-          </div>
-        </div>
-
-        ${weekBlock}
-
-        <hr class="divider" />
-
-        <details class="expander" ${editingMealId !== null ? "open" : ""}>
-          <summary>› Edit Diet &amp; Goals</summary>
-          <div class="expander-body">
-            <h3 class="col-title">Set Your Daily Targets</h3>
-            <div style="display:grid; grid-template-columns:1fr 1fr; gap:10px; margin-bottom:14px;">
-              <div>
-                <label class="field-label" for="goal-kcal">Daily Calorie Goal (kcal)</label>
-                <input id="goal-kcal" type="number" min="500" max="6000" step="50" value="${state.targetKcal}" onchange="getUserState().targetKcal = Number(this.value || 2000); saveState(); render();" />
-              </div>
-              <div>
-                <label class="field-label" for="goal-protein">Daily Protein Goal (g)</label>
-                <input id="goal-protein" type="number" min="0" max="400" step="5" value="${state.targetProtein}" onchange="getUserState().targetProtein = Number(this.value || 130); saveState(); render();" />
-              </div>
-            </div>
-
-            <h3 class="col-title">Edit Meals</h3>
-            ${mealsEditorList || "<p style='color:var(--muted); font-size:13px;'>No meals registered.</p>"}
-
-            <h3 class="col-title" style="margin-top:14px;">Add New Meal</h3>
-            <form onsubmit="addMealFromForm(event)">
-              <div style="margin-bottom:8px;">
-                <input id="new-meal-name" type="text" placeholder="Meal Name (e.g., Snack)" required />
-              </div>
-              <div style="display:grid; grid-template-columns:1fr 1fr; gap:8px; margin-bottom:10px;">
-                <input id="new-meal-cal" type="number" min="0" step="10" value="0" placeholder="Calories" />
-                <input id="new-meal-prot" type="number" min="0" step="1" value="0" placeholder="Protein (g)" />
-              </div>
-              <label class="radio-opt" style="margin-bottom:10px;">
-                <input id="new-meal-mand" type="checkbox" checked />
-                <span>Mandatory</span>
-              </label>
-              <button type="submit" class="meal-btn">Add Meal</button>
-            </form>
-
-            <hr class="divider" />
-            <div style="display:flex; justify-content:space-between; align-items:center; gap:8px;">
-              <span style="font-size:12px; color:var(--muted);">Account: <strong style="color:var(--text);">${currentUsername}</strong></span>
-              <button type="button" class="small-btn" onclick="signOut()">Sign Out</button>
-            </div>
-          </div>
-        </details>
-      `;
-    }
-
-    function renderResults() {
-      const state = getUserState();
-      const totals = computeDayTotals(state.selectedDate);
-      return `
-        <div class="header-banner">
-          <h1>Easy Kcal</h1>
-        </div>
-        <h2 class="section-title">Results &amp; Goals</h2>
-        <p style="color:var(--muted); margin-top:0;">Selected day (${state.selectedDate}): <strong style="color:var(--text);">${totals.intakeCal}</strong> / <strong style="color:var(--text);">${state.targetKcal}</strong> kcal and <strong style="color:var(--text);">${totals.proteinDone}g</strong> / <strong style="color:var(--text);">${state.targetProtein}g</strong> protein.</p>
-      `;
-    }
-
-    function renderAI() {
-      const state = getUserState();
-      const totals = computeDayTotals(state.selectedDate);
-      const tip = totals.leftCal > 400
-        ? `You still have ${totals.leftCal} kcal and ${totals.proteinVal}g protein left today.`
-        : totals.leftCal >= 0
-          ? `You're right on track with ${totals.leftCal} kcal remaining today.`
-          : `You're ${Math.abs(totals.leftCal)} kcal above your daily target today.`;
-      return `
-        <div class="header-banner">
-          <h1>Easy Kcal</h1>
-        </div>
-        <h2 class="section-title">AI Assistant</h2>
-        <p style="margin:0; line-height:1.5;">${tip}</p>
-      `;
-    }
-
-    function renderHistoric() {
-      const state = getUserState();
-      const dates = Object.keys(state.logs).sort().reverse();
-      return `
-        <div class="header-banner">
-          <h1>Easy Kcal</h1>
-        </div>
-        <h2 class="section-title">Historic Log</h2>
-        ${dates.length === 0 ? "<p style='color:var(--muted); margin:0;'>No saved days yet.</p>" : dates.map((d) => {
-          const t = computeDayTotals(d);
-          const l = getDayLog(d);
-          return `
-            <div class="history-item">
-              <div><strong>${d}</strong> — ${t.intakeCal} / ${state.targetKcal} kcal</div>
-              <div style="font-size:13px; color:var(--muted);">Workout: ${(l.workouts && l.workouts.length) ? l.workouts.join(", ") : "Rest / None"}</div>
-              ${l.notes ? `<div style="font-size:13px; margin-top:4px;">${l.notes}</div>` : ""}
-            </div>
-          `;
-        }).join("")}
-      `;
-    }
-
-    function render() {
-      const container = document.getElementById("app-content");
-      const navWrap = document.getElementById("float-nav-wrap");
-
-      if (!currentUsername) {
-        navWrap.style.display = "none";
-        container.innerHTML = renderAuthScreen();
-        return;
-      }
-
-      const state = getUserState();
-      navWrap.style.display = "block";
-      document.querySelectorAll(".nav-btn").forEach((btn) => {
-        btn.classList.toggle("active", btn.dataset.tab === state.activeTab);
-      });
-
-      if (state.activeTab === "Diary") container.innerHTML = renderDiary();
-      else if (state.activeTab === "Results") container.innerHTML = renderResults();
-      else if (state.activeTab === "AI") container.innerHTML = renderAI();
-      else container.innerHTML = renderHistoric();
-    }
-
-    render();
-  </script>
-</body>
-</html>
+            <input id="entry-date" type
